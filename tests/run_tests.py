@@ -31,15 +31,31 @@ from pathlib import Path
 _DEFAULT_ROOT = Path(__file__).resolve().parent.parent   # 插件仓库根（tests/ 的上一级）
 
 
+def _auto_detect_core() -> tuple[str, str]:
+    """按 KIRA_CORE / KIRA_FW / KIRAAI_ROOT 自动判断框架世代（3.x 优先）。"""
+    for key in ("KIRA_CORE", "KIRA_FW", "KIRAAI_ROOT"):
+        raw = os.environ.get(key, "").strip()
+        if not raw or not os.path.isdir(os.path.join(raw, "core", "plugin")):
+            continue
+        if os.path.isdir(os.path.join(raw, "core", "workflow")):
+            return "", raw
+        return raw, ""
+    return "", ""
+
+
 def parse_args():
     """--core2x/--core30 指定框架核心（或环境变量 KIRA_CORE_2X/KIRA_CORE_30）；
+    未指定时自动探测 KIRA_CORE / KIRA_FW / KIRAAI_ROOT。
     --plugin-dir 覆盖插件目录（默认=仓库根）；--repo 指定 git 仓库（基线对拍用）。"""
     ap = argparse.ArgumentParser()
     ap.add_argument("--core2x", default=os.environ.get("KIRA_CORE_2X", ""))
     ap.add_argument("--core30", default=os.environ.get("KIRA_CORE_30", ""))
     ap.add_argument("--plugin-dir", default=os.environ.get("KPP_PLUGIN_DIR", ""))
     ap.add_argument("--repo", default=os.environ.get("KPP_REPO", ""))
-    return ap.parse_known_args()[0]
+    args = ap.parse_known_args()[0]
+    if not (args.core2x or args.core30):
+        args.core2x, args.core30 = _auto_detect_core()
+    return args
 
 
 def resolve_cores(args):
